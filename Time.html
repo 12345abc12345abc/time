@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>10초를 잡아라</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 오락실 스톱워치. 숫자 하나만 무대에.
+IDEA: 디지털 시계(7세그먼트) — 화면 가로를 꽉 채운 초 표시.
+PICTURE: 거대한 초 숫자 자체.
+COLOUR and TYPE: #333333 바탕, 흰 숫자, 실패 #FF0000, 성공 #FFB300. SVG 7세그먼트.
+LAYOUT: 화면 정중앙 숫자 하나. 설정은 숨겨진 모달.
+*/
+
+:root{--red:#FF0000;--gray:#333333;--amber:#FFB300;--black:#000000;--white:#FFFFFF}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--gray);color:var(--white);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;cursor:default}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#num{color:var(--white);transition:color .15s;line-height:0}
+#num svg{display:block;height:min(29vw,60vh);width:auto;fill:currentColor;overflow:visible}
+#num.run{color:var(--white)}
+#num .gh{opacity:.07}
+#num .on{transition:opacity .35s ease}
+#num.hidden .on{opacity:0}
+#num.win{color:var(--amber)}
+#num.lose{color:var(--red)}
+body.win{background:var(--black)}
+
+#fsBtn{position:fixed;right:20px;bottom:20px;z-index:5;width:48px;height:48px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:14px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.7)}
+#fsBtn:hover{background:var(--amber);color:var(--black)}
+body.fs #fsBtn{display:none}
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+.veil.open{display:flex}
+.box{background:var(--white);color:var(--gray);border-radius:20px;width:min(460px,100%);padding:30px;box-shadow:0 20px 60px rgba(0,0,0,.5);max-height:92vh;overflow:auto}
+.box h2{margin:0 0 6px;font-size:24px;line-height:1.2;color:var(--black)}
+.box p{margin:0 0 20px;color:#555}
+.row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+button{font:700 16px "Noto Sans KR",sans-serif;min-height:44px;padding:0 22px;border:0;cursor:pointer;border-radius:12px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.pri{background:var(--red);color:var(--white)}
+.pri:hover{background:#d90000}
+.sec{background:#e6e6e6;color:var(--gray)}
+.sec:hover{background:#d4d4d4}
+.field{margin-bottom:16px}
+.field label{display:block;font-weight:700;margin-bottom:6px;color:var(--black)}
+.field small{display:block;color:#777;font-size:13px;margin-top:4px}
+.field input:focus,.field select:focus{border-color:var(--amber)}
+.field input,.field select{width:100%;font:16px "Noto Sans KR",sans-serif;min-height:44px;padding:0 12px;border:1.5px solid #d6d6d6;border-radius:12px;background:var(--white);color:var(--gray)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+fieldset{border:1.5px solid #e2e2e2;border-radius:16px;padding:14px 14px 0;margin:0 0 18px}
+legend{font-weight:700;padding:0 6px;color:var(--black)}
+.box.wide{width:min(820px,100%)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px}
+.lab-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.lab-row>label:first-child{margin:0}
+.sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;font-weight:700;color:var(--gray);margin:0!important}
+.field .sw{display:inline-flex;flex:none}
+.field .sw input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;border:0}
+.sw .tr{flex:none;width:44px;height:26px;border-radius:13px;background:#cfcfcf;position:relative;transition:background .2s}
+.sw .tr::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--white);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.sw input:checked~.tr{background:var(--red)}
+.sw input:checked~.tr::after{transform:translateX(18px)}
+.sw input:focus-visible~.tr{outline:3px solid var(--amber);outline-offset:2px}
+.field input:disabled{background:#f3f3f3;color:#aaa}
+#num.instant .on{transition:none}
+.rig.off{opacity:.4;pointer-events:none}
+@media(max-width:640px){.grid2{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div id="stage"><div id="num"></div></div>
+<button id="fsBtn" aria-label="전체화면" title="전체화면"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+
+<div class="veil" id="ask" role="dialog" aria-modal="true" aria-labelledby="askT">
+  <div class="box">
+    <h2 id="askT">설정을 여시겠습니까?</h2>
+    <p>옵션 설정 화면으로 이동합니다.</p>
+    <div class="row">
+      <button class="sec" id="askNo">아니오</button>
+      <button class="pri" id="askYes">열기</button>
+    </div>
+  </div>
+</div>
+
+<div class="veil" id="opt" role="dialog" aria-modal="true" aria-labelledby="optT">
+  <form class="box wide" id="optForm">
+    <h2 id="optT" style="margin-bottom:18px">옵션 설정</h2>
+    <div class="grid2">
+      <div class="field">
+        <label for="target">목표 시간 (초)</label>
+        <input id="target" type="number" min="0.01" max="999.99" step="0.01" required>
+        <small>이 시간에 정확히 멈추면 성공 (0.01초 단위)</small>
+      </div>
+      <div class="field">
+        <div class="lab-row">
+          <label for="blind">숫자 숨김 시작 (초)</label>
+          <label class="sw"><input type="checkbox" id="blindOn" role="switch"><span class="sw-t" id="blindOnT">끔</span><span class="tr"></span></label>
+        </div>
+        <input id="blind" type="number" min="0" max="999" step="0.1">
+        <small>0이면 시작부터 숨김. 예: 3 → 3초 후부터 안 보임</small>
+      </div>
+    </div>
+    <fieldset>
+      <legend>판정 조작</legend>
+      <div class="grid2">
+        <div class="field">
+          <label for="rigMode">조작 방식</label>
+          <select id="rigMode">
+            <option value="off">끄기 (정상 판정)</option>
+            <option value="random">랜덤으로 빠르게/늦게</option>
+            <option value="early">항상 살짝 빠르게</option>
+            <option value="late">항상 살짝 늦게</option>
+          </select>
+          <small>&nbsp;</small>
+        </div>
+        <div class="field rig">
+          <label for="chance">조작 확률 (%)</label>
+          <input id="chance" type="number" min="0" max="100" step="1">
+          <small>100이면 매번, 50이면 두 번에 한 번꼴로 조작</small>
+        </div>
+        <div class="field rig">
+          <label for="range">조작 발동 범위 (± 초)</label>
+          <input id="range" type="number" min="0" max="5" step="0.01">
+          <small>0이면 딱 맞췄을 때만, 0.05면 ±0.05초 안이면 조작</small>
+        </div>
+        <div class="field rig">
+          <label>표시할 오차 (최소 ~ 최대, 초)</label>
+          <div class="pair">
+            <input id="offMin" type="number" min="0.01" max="5" step="0.01" aria-label="최소 오차">
+            <input id="offMax" type="number" min="0.01" max="5" step="0.01" aria-label="최대 오차">
+          </div>
+          <small>이 사이에서 무작위로 어긋나게 표시</small>
+        </div>
+      </div>
+    </fieldset>
+    <div class="row">
+      <button type="button" class="sec" id="optCancel">취소</button>
+      <button type="submit" class="pri">저장</button>
+    </div>
+  </form>
+</div>
+
+<script>
+{
+try{localStorage.removeItem('catch10-settings')}catch(e){}
+const KEY='catch10-settings-v2';
+const DEF={target:10,blindOn:false,blind:0,rigMode:'off',chance:100,range:0,offMin:0.01,offMax:0.03};
+let S={...DEF};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)S={...DEF,...s}}catch(e){}
+
+const num=document.getElementById('num');
+const ask=document.getElementById('ask');
+const opt=document.getElementById('opt');
+const form=document.getElementById('optForm');
+const $=id=>document.getElementById(id);
+
+let state='idle',t0=0,raf=0;
+// 7세그먼트 숫자 (SVG로 직접 그림)
+const DW=62,DH=106,T=16,G=1.6,GAP=16,DOTW=28;
+const hx=(x1,x2,y)=>`${x1},${y} ${x1+T/2},${y-T/2} ${x2-T/2},${y-T/2} ${x2},${y} ${x2-T/2},${y+T/2} ${x1+T/2},${y+T/2}`;
+const vx=(x,y1,y2)=>`${x},${y1} ${x+T/2},${y1+T/2} ${x+T/2},${y2-T/2} ${x},${y2} ${x-T/2},${y2-T/2} ${x-T/2},${y1+T/2}`;
+const L0=T/2,R0=DW-T/2,TP=T/2,MD=DH/2,BT=DH-T/2;
+const SEG={
+ a:hx(L0+G,R0-G,TP), b:vx(R0,TP+G,MD-G), c:vx(R0,MD+G,BT-G), d:hx(L0+G,R0-G,BT),
+ e:vx(L0,MD+G,BT-G), f:vx(L0,TP+G,MD-G), g:hx(L0+G,R0-G,MD)
+};
+const MAP={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg'};
+function setNum(str){
+  // 초시계처럼 정수부 자릿수 고정 (00.00), 꺼진 세그먼트도 희미하게 표시
+  const [ip,fp]=str.split('.');
+  const w0=Math.max(2,String(Math.floor(S.target)).length);
+  str=ip.padStart(w0,'0')+'.'+fp;
+  let x=0,out='';
+  for(const ch of str){
+    if(ch==='.'){out+=`<circle class="on" cx="${x+DOTW/2-GAP/2}" cy="${DH-T/2}" r="${T*0.62}"/>`;x+=DOTW-GAP/2;continue}
+    const segs=MAP[ch]||'';
+    out+=`<g transform="translate(${x} 0)">${'abcdefg'.split('').map(s=>`<polygon class="${segs.includes(s)?'on':'gh'}" points="${SEG[s]}"/>`).join('')}</g>`;
+    x+=DW+GAP;
+  }
+  const w=x-GAP;
+  num.innerHTML=`<svg viewBox="-6 -2 ${w+12} ${DH+4}" aria-label="${str}초"><g transform="skewX(-5) translate(${DH*0.044} 0)">${out}</g></svg>`;
+}
+setNum('0.00');
+
+const fmt=v=>(Math.floor(v*100+1e-6)/100).toFixed(2);
+const cents=v=>Math.floor(v*100+1e-6);
+
+function tick(){
+  const el=(performance.now()-t0)/1000;
+  if(S.blindOn&&el>=S.blind){
+    if(!num.classList.contains('hidden'))num.classList.add('hidden'); // 숨긴 뒤에는 숫자를 갱신하지 않음
+  }else setNum(fmt(el));
+  raf=requestAnimationFrame(tick);
+}
+function start(){
+  state='run';document.body.classList.remove('win');
+  num.className=(S.blindOn&&S.blind<=0)?'run hidden instant':'run'; // 0초면 시작부터 바로 숨김
+  t0=performance.now();tick();
+}
+function stop(){
+  const el=(performance.now()-t0)/1000;
+  cancelAnimationFrame(raf);state='done';
+  const tc=Math.round(S.target*100);
+  let shown=cents(el);
+  if(S.rigMode!=='off'){
+    const rc=Math.round(S.range*100);
+    if(Math.abs(shown-tc)<=rc&&Math.random()*100<S.chance){
+      const lo=Math.max(1,Math.round(Math.min(S.offMin,S.offMax)*100));
+      const hi=Math.max(lo,Math.round(Math.max(S.offMin,S.offMax)*100));
+      const off=lo+Math.floor(Math.random()*(hi-lo+1));
+      const dir=S.rigMode==='early'?-1:S.rigMode==='late'?1:(Math.random()<.5?-1:1);
+      shown=Math.max(0,tc+dir*off);
+      if(shown===tc)shown=tc+off;
+    }
+  }
+  setNum((shown/100).toFixed(2));
+  const win=shown===tc;
+  num.className=win?'win':'lose';
+  document.body.classList.toggle('win',win);
+}
+function reset(){
+  state='idle';num.className='';document.body.classList.remove('win');setNum('0.00');
+}
+function act(){
+  if(state==='idle')start();
+  else if(state==='run')stop();
+  else reset();
+}
+
+const modalOpen=()=>ask.classList.contains('open')||opt.classList.contains('open');
+
+document.addEventListener('keydown',e=>{
+  if(modalOpen()){
+    if(e.key==='Escape'){closeAll()}
+    return;
+  }
+  if(e.code==='Space'||e.key===' '||e.key==='Enter'){
+    e.preventDefault();
+    if(e.repeat)return;
+    act();
+  }
+});
+
+// 배경 10번 연속 클릭
+let clicks=0,last=0;
+document.getElementById('stage').addEventListener('click',()=>{
+  const now=performance.now();
+  clicks=(now-last<800)?clicks+1:1;
+  last=now;
+  if(clicks>=10){clicks=0;openAsk()}
+});
+
+// 전체화면
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+$('fsBtn').addEventListener('click',e=>{
+  e.stopPropagation();e.currentTarget.blur();
+  const d=document.documentElement;
+  try{const p=(d.requestFullscreen||d.webkitRequestFullscreen).call(d);if(p&&p.catch)p.catch(()=>{})}catch(err){}
+});
+const fsSync=()=>document.body.classList.toggle('fs',!!fsEl());
+document.addEventListener('fullscreenchange',fsSync);
+document.addEventListener('webkitfullscreenchange',fsSync);
+
+function openAsk(){ask.classList.add('open');$('askYes').focus()}
+function closeAll(){ask.classList.remove('open');opt.classList.remove('open');document.activeElement&&document.activeElement.blur()}
+$('askNo').onclick=closeAll;
+$('askYes').onclick=()=>{ask.classList.remove('open');openOpt()};
+
+function syncBlind(){const on=$('blindOn').checked;$('blind').disabled=!on;$('blindOnT').textContent=on?'켬':'끔'}
+$('blindOn').onchange=syncBlind;
+function syncRig(){const off=$('rigMode').value==='off';document.querySelectorAll('.rig').forEach(el=>el.classList.toggle('off',off))}
+$('rigMode').onchange=syncRig;
+function openOpt(){
+  if(state==='run'){cancelAnimationFrame(raf);reset()}
+  $('target').value=S.target.toFixed(2);
+  $('blindOn').checked=S.blindOn;
+  $('blind').value=S.blind;
+  syncBlind();
+  $('rigMode').value=S.rigMode;
+  $('chance').value=S.chance;
+  $('range').value=S.range.toFixed(2);
+  $('offMin').value=S.offMin.toFixed(2);
+  $('offMax').value=S.offMax.toFixed(2);
+  syncRig();
+  opt.classList.add('open');$('target').focus();
+}
+$('optCancel').onclick=closeAll;
+form.addEventListener('submit',e=>{
+  e.preventDefault();
+  const n=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)&&v>=0?v:d};
+  S={
+    target:Math.max(0.01,Math.round(n('target',10)*100)/100),
+    blindOn:$('blindOn').checked,
+    blind:n('blind',0),
+    rigMode:$('rigMode').value,
+    chance:Math.min(100,n('chance',100)),
+    range:n('range',0),
+    offMin:Math.max(0.01,n('offMin',0.01)),
+    offMax:Math.max(0.01,n('offMax',0.03))
+  };
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  closeAll();reset();
+});
+}
+</script>
+</body>
+</html>
