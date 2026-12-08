@@ -25,7 +25,7 @@ body{margin:0;background:var(--gray);color:var(--white);font:16px/1.5 "Noto Sans
 #num.run{color:var(--white)}
 #num .gh{opacity:.07}
 #num .on{transition:opacity .35s ease}
-#num.hidden .on{opacity:0}
+#num.hidden .on{opacity:.07} /* 꺼진 세그먼트와 같은 밝기 → 모든 자리가 빈 8로 보여 숫자 잔상이 안 남음 */
 #num.win{color:var(--amber)}
 #num.lose{color:var(--red)}
 body.win{background:var(--black)}
