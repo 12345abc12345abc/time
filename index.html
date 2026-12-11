@@ -29,6 +29,7 @@ body{margin:0;background:var(--gray);color:var(--white);font:16px/1.5 "Noto Sans
 #num.win{color:var(--amber)}
 #num.lose{color:var(--red)}
 body.win{background:var(--black)}
+#flash{position:fixed;inset:0;border:14px solid var(--red);opacity:0;pointer-events:none;z-index:20}
 
 #fsBtn{position:fixed;right:20px;bottom:20px;z-index:5;width:48px;height:48px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:14px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.7)}
 #fsBtn:hover{background:var(--amber);color:var(--black)}
@@ -73,6 +74,7 @@ legend{font-weight:700;padding:0 6px;color:var(--black)}
 </head>
 <body>
 <div id="stage"><div id="num"></div></div>
+<div id="flash"></div>
 <button id="fsBtn" aria-label="전체화면" title="전체화면"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 
 <div class="veil" id="ask" role="dialog" aria-modal="true" aria-labelledby="askT">
@@ -93,7 +95,7 @@ legend{font-weight:700;padding:0 6px;color:var(--black)}
       <div class="field">
         <label for="target">목표 시간 (초)</label>
         <input id="target" type="number" min="0.01" max="999.99" step="0.01" required>
-        <small>이 시간에 정확히 멈추면 성공 (0.01초 단위)</small>
+        <small>이 시간에 정확히 멈추면 성공. 조작도 이 시간 기준 (0.01초 단위)</small>
       </div>
       <div class="field">
         <div class="lab-row">
@@ -146,9 +148,9 @@ legend{font-weight:700;padding:0 6px;color:var(--black)}
 
 <script>
 {
-try{localStorage.removeItem('catch10-settings')}catch(e){}
-const KEY='catch10-settings-v2';
-const DEF={target:10,blindOn:false,blind:0,rigMode:'off',chance:100,range:0,offMin:0.01,offMax:0.03};
+try{localStorage.removeItem('catch10-settings');localStorage.removeItem('catch10-settings-v2')}catch(e){}
+const KEY='catch10-settings-v3';
+const DEF={target:7.77,blindOn:false,blind:0,rigMode:'off',rigLast:'random',chance:100,range:0,offMin:0.01,offMax:0.02};
 let S={...DEF};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)S={...DEF,...s}}catch(e){}
 
@@ -176,7 +178,7 @@ function setNum(str){
   str=ip.padStart(w0,'0')+'.'+fp;
   let x=0,out='';
   for(const ch of str){
-    if(ch==='.'){out+=`<circle class="on" cx="${x+DOTW/2-GAP/2}" cy="${DH-T/2}" r="${T*0.62}"/>`;x+=DOTW-GAP/2;continue}
+    if(ch==='.'){out+=`<circle class="on" cx="${x+DOTW/2-GAP/2}" cy="${DH-T/2}" r="${T*0.62}"/><rect class="dot" x="${x-GAP}" y="${MD}" width="${DOTW+GAP/2}" height="${DH-MD+2}" fill="none" pointer-events="all"/>`;x+=DOTW-GAP/2;continue}
     const segs=MAP[ch]||'';
     out+=`<g transform="translate(${x} 0)">${'abcdefg'.split('').map(s=>`<polygon class="${segs.includes(s)?'on':'gh'}" points="${SEG[s]}"/>`).join('')}</g>`;
     x+=DW+GAP;
@@ -245,10 +247,32 @@ document.addEventListener('keydown',e=>{
   }
 });
 
+// 숫자 사이 점: 한 번 누르면 조작 켜기(테두리 1번 깜빡), 두 번 연타하면 끄기(2번 깜빡)
+const flashEl=$('flash');
+function flash(n){
+  const k=[{opacity:0}];for(let i=0;i<n;i++)k.push({opacity:1},{opacity:0});
+  flashEl.animate(k,{duration:320*n,easing:'ease-in-out'});
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+let dotAt=-1e9,dotTimer=0;
+num.addEventListener('pointerdown',e=>{
+  if(!e.target.closest||!e.target.closest('.dot'))return;
+  e.preventDefault();dotAt=performance.now();
+  if(dotTimer){ // 두 번째 탭 → 조작 해제
+    clearTimeout(dotTimer);dotTimer=0;
+    S.rigMode='off';save();flash(2);
+  }else dotTimer=setTimeout(()=>{ // 한 번 탭 → 조작 발동
+    dotTimer=0;
+    if(S.rigMode==='off')S.rigMode=S.rigLast||'random';
+    save();flash(1);
+  },300);
+});
+
 // 배경 10번 연속 클릭
 let clicks=0,last=0;
 document.getElementById('stage').addEventListener('click',()=>{
   const now=performance.now();
+  if(now-dotAt<600)return; // 점 클릭은 설정 열기 횟수에 넣지 않음
   clicks=(now-last<800)?clicks+1:1;
   last=now;
   if(clicks>=10){clicks=0;openAsk()}
@@ -293,16 +317,17 @@ form.addEventListener('submit',e=>{
   e.preventDefault();
   const n=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)&&v>=0?v:d};
   S={
-    target:Math.max(0.01,Math.round(n('target',10)*100)/100),
+    target:Math.max(0.01,Math.round(n('target',7.77)*100)/100),
     blindOn:$('blindOn').checked,
     blind:n('blind',0),
     rigMode:$('rigMode').value,
+    rigLast:$('rigMode').value!=='off'?$('rigMode').value:S.rigLast,
     chance:Math.min(100,n('chance',100)),
     range:n('range',0),
     offMin:Math.max(0.01,n('offMin',0.01)),
-    offMax:Math.max(0.01,n('offMax',0.03))
+    offMax:Math.max(0.01,n('offMax',0.02))
   };
-  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  save();
   closeAll();reset();
 });
 }
