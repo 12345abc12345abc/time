@@ -106,7 +106,7 @@ legend{font-weight:700;padding:0 6px;color:var(--black)}
         <small>0이면 시작부터 숨김. 예: 3 → 3초 후부터 안 보임</small>
       </div>
     </div>
-    <fieldset>
+    <fieldset id="rigBox" hidden>
       <legend>판정 조작</legend>
       <div class="grid2">
         <div class="field">
@@ -140,6 +140,7 @@ legend{font-weight:700;padding:0 6px;color:var(--black)}
       </div>
     </fieldset>
     <div class="row">
+      <button type="button" class="sec" id="optMore" aria-expanded="false" aria-controls="rigBox" style="margin-right:auto">세부설정</button>
       <button type="button" class="sec" id="optCancel">취소</button>
       <button type="submit" class="pri">저장</button>
     </div>
@@ -310,9 +311,12 @@ function openOpt(){
   $('offMin').value=S.offMin.toFixed(2);
   $('offMax').value=S.offMax.toFixed(2);
   syncRig();
+  setMore(false); // 설정을 열 때마다 조작 영역은 접힌 상태로
   opt.classList.add('open');$('target').focus();
 }
 $('optCancel').onclick=closeAll;
+function setMore(on){$('rigBox').hidden=!on;$('optMore').setAttribute('aria-expanded',on);$('optMore').textContent=on?'세부설정 닫기':'세부설정'}
+$('optMore').onclick=()=>setMore($('rigBox').hidden);
 form.addEventListener('submit',e=>{
   e.preventDefault();
   const n=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)&&v>=0?v:d};
