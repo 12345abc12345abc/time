@@ -130,12 +130,20 @@ legend{font-weight:700;padding:0 6px;color:var(--black)}
           <small>0이면 딱 맞췄을 때만, 0.05면 ±0.05초 안이면 조작</small>
         </div>
         <div class="field rig">
-          <label>표시할 오차 (최소 ~ 최대, 초)</label>
+          <label>빠르게 표시할 범위 (목표보다 −, 초)</label>
           <div class="pair">
-            <input id="offMin" type="number" min="0.01" max="5" step="0.01" aria-label="최소 오차">
-            <input id="offMax" type="number" min="0.01" max="5" step="0.01" aria-label="최대 오차">
+            <input id="eMin" type="number" min="0.01" max="5" step="0.01" aria-label="빠르게 최소">
+            <input id="eMax" type="number" min="0.01" max="5" step="0.01" aria-label="빠르게 최대">
           </div>
-          <small>이 사이에서 무작위로 어긋나게 표시</small>
+          <small id="eHint">&nbsp;</small>
+        </div>
+        <div class="field rig">
+          <label>늦게 표시할 범위 (목표보다 +, 초)</label>
+          <div class="pair">
+            <input id="lMin" type="number" min="0.01" max="5" step="0.01" aria-label="늦게 최소">
+            <input id="lMax" type="number" min="0.01" max="5" step="0.01" aria-label="늦게 최대">
+          </div>
+          <small id="lHint">&nbsp;</small>
         </div>
       </div>
     </fieldset>
@@ -149,9 +157,9 @@ legend{font-weight:700;padding:0 6px;color:var(--black)}
 
 <script>
 {
-try{localStorage.removeItem('catch10-settings');localStorage.removeItem('catch10-settings-v2')}catch(e){}
-const KEY='catch10-settings-v3';
-const DEF={target:7.77,blindOn:false,blind:0,rigMode:'off',rigLast:'random',chance:100,range:0,offMin:0.01,offMax:0.02};
+try{localStorage.removeItem('catch10-settings');localStorage.removeItem('catch10-settings-v2');localStorage.removeItem('catch10-settings-v3')}catch(e){}
+const KEY='catch10-settings-v4';
+const DEF={target:7.77,blindOn:false,blind:0,rigMode:'off',rigLast:'random',chance:100,range:0,eMin:0.07,eMax:0.17,lMin:0.03,lMax:0.13}; // 7.77 기준: 7.60~7.70 또는 7.80~7.90
 let S={...DEF};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)S={...DEF,...s}}catch(e){}
 
@@ -212,10 +220,11 @@ function stop(){
   if(S.rigMode!=='off'){
     const rc=Math.round(S.range*100);
     if(Math.abs(shown-tc)<=rc&&Math.random()*100<S.chance){
-      const lo=Math.max(1,Math.round(Math.min(S.offMin,S.offMax)*100));
-      const hi=Math.max(lo,Math.round(Math.max(S.offMin,S.offMax)*100));
-      const off=lo+Math.floor(Math.random()*(hi-lo+1));
       const dir=S.rigMode==='early'?-1:S.rigMode==='late'?1:(Math.random()<.5?-1:1);
+      const [a,b]=dir<0?[S.eMin,S.eMax]:[S.lMin,S.lMax];
+      const lo=Math.max(1,Math.round(Math.min(a,b)*100));
+      const hi=Math.max(lo,Math.round(Math.max(a,b)*100));
+      const off=lo+Math.floor(Math.random()*(hi-lo+1));
       shown=Math.max(0,tc+dir*off);
       if(shown===tc)shown=tc+off;
     }
@@ -308,13 +317,22 @@ function openOpt(){
   $('rigMode').value=S.rigMode;
   $('chance').value=S.chance;
   $('range').value=S.range.toFixed(2);
-  $('offMin').value=S.offMin.toFixed(2);
-  $('offMax').value=S.offMax.toFixed(2);
+  for(const k of ['eMin','eMax','lMin','lMax'])$(k).value=S[k].toFixed(2);
+  hints();
   syncRig();
   setMore(false); // 설정을 열 때마다 조작 영역은 접힌 상태로
   opt.classList.add('open');$('target').focus();
 }
 $('optCancel').onclick=closeAll;
+// 실제로 표시될 시간을 아래 안내문에 보여줌
+function hints(){
+  const v=id=>parseFloat($(id).value)||0, t=v('target');
+  const f=x=>Math.max(0,x).toFixed(2);
+  const e=[v('eMin'),v('eMax')].sort((x,y)=>x-y), l=[v('lMin'),v('lMax')].sort((x,y)=>x-y);
+  $('eHint').textContent=`→ ${f(t-e[1])} ~ ${f(t-e[0])}초로 표시`;
+  $('lHint').textContent=`→ ${f(t+l[0])} ~ ${f(t+l[1])}초로 표시`;
+}
+for(const k of ['target','eMin','eMax','lMin','lMax'])$(k).addEventListener('input',hints);
 function setMore(on){$('rigBox').hidden=!on;$('optMore').setAttribute('aria-expanded',on);$('optMore').textContent=on?'세부설정 닫기':'세부설정'}
 $('optMore').onclick=()=>setMore($('rigBox').hidden);
 form.addEventListener('submit',e=>{
@@ -328,8 +346,10 @@ form.addEventListener('submit',e=>{
     rigLast:$('rigMode').value!=='off'?$('rigMode').value:S.rigLast,
     chance:Math.min(100,n('chance',100)),
     range:n('range',0),
-    offMin:Math.max(0.01,n('offMin',0.01)),
-    offMax:Math.max(0.01,n('offMax',0.02))
+    eMin:Math.max(0.01,n('eMin',0.07)),
+    eMax:Math.max(0.01,n('eMax',0.17)),
+    lMin:Math.max(0.01,n('lMin',0.03)),
+    lMax:Math.max(0.01,n('lMax',0.13))
   };
   save();
   closeAll();reset();
