@@ -203,9 +203,9 @@ legend{font-size:11px;font-weight:700;letter-spacing:.28em;padding:0 8px;color:v
 
 <script>
 {
-try{localStorage.removeItem('catch10-settings');localStorage.removeItem('catch10-settings-v2');localStorage.removeItem('catch10-settings-v3')}catch(e){}
-const KEY='catch10-settings-v4';
-const DEF={target:7.77,blindOn:false,blind:0,rigMode:'off',rigLast:'random',chance:100,range:0,eMin:0.07,eMax:0.17,lMin:0.03,lMax:0.13}; // 7.77 기준: 7.60~7.70 또는 7.80~7.90
+try{localStorage.removeItem('catch10-settings');localStorage.removeItem('catch10-settings-v2');localStorage.removeItem('catch10-settings-v3');localStorage.removeItem('catch10-settings-v4')}catch(e){}
+const KEY='catch10-settings-v5';
+const DEF={target:7.77,blindOn:false,blind:0,rigMode:'off',rigLast:'random',chance:100,range:0,eMin:0.01,eMax:0.01,lMin:0.01,lMax:0.01}; // 7.77 기준: 7.76 또는 7.78
 let S={...DEF};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)S={...DEF,...s}}catch(e){}
 
@@ -393,10 +393,10 @@ form.addEventListener('submit',e=>{
     rigLast:$('rigMode').value!=='off'?$('rigMode').value:S.rigLast,
     chance:Math.min(100,n('chance',100)),
     range:n('range',0),
-    eMin:Math.max(0.01,n('eMin',0.07)),
-    eMax:Math.max(0.01,n('eMax',0.17)),
-    lMin:Math.max(0.01,n('lMin',0.03)),
-    lMax:Math.max(0.01,n('lMax',0.13))
+    eMin:Math.max(0.01,n('eMin',0.01)),
+    eMax:Math.max(0.01,n('eMax',0.01)),
+    lMin:Math.max(0.01,n('lMin',0.01)),
+    lMax:Math.max(0.01,n('lMax',0.01))
   };
   save();goal();
   closeAll();reset();
