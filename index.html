@@ -304,25 +304,26 @@ document.addEventListener('keydown',e=>{
   }
 });
 
-// 숫자 사이 점: 한 번 누르면 조작 켜기(테두리 1번 깜빡), 두 번 연타하면 끄기(2번 깜빡)
+// 숫자 사이 점 연타 횟수로 모드 전환 (테두리가 횟수만큼 빨갛게 깜빡)
+//  1번: 조작 모드(매번) · 2번: 50% 확률 조작 · 3번: 조작 없음
 const flashEl=$('flash');
 function flash(n){
   const k=[{opacity:0}];for(let i=0;i<n;i++)k.push({opacity:1},{opacity:0});
   flashEl.animate(k,{duration:320*n,easing:'ease-in-out'});
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-let dotAt=-1e9,dotTimer=0;
+function tapMode(n){
+  if(n>=3){S.rigMode='off';n=3}
+  else{S.rigMode=S.rigLast||'random';S.chance=n===1?100:50}
+  save();flash(n);
+}
+let dotAt=-1e9,dotTimer=0,taps=0;
 num.addEventListener('pointerdown',e=>{
   if(!e.target.closest||!e.target.closest('.dot'))return;
   e.preventDefault();dotAt=performance.now();
-  if(dotTimer){ // 두 번째 탭 → 조작 해제
-    clearTimeout(dotTimer);dotTimer=0;
-    S.rigMode='off';save();flash(2);
-  }else dotTimer=setTimeout(()=>{ // 한 번 탭 → 조작 발동
-    dotTimer=0;
-    if(S.rigMode==='off')S.rigMode=S.rigLast||'random';
-    save();flash(1);
-  },300);
+  taps++;clearTimeout(dotTimer);
+  if(taps>=3){taps=0;dotTimer=0;tapMode(3);return} // 세 번째 탭은 바로 반영
+  dotTimer=setTimeout(()=>{const n=taps;taps=0;dotTimer=0;tapMode(n)},350);
 });
 
 // 배경 10번 연속 클릭
